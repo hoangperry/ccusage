@@ -73,7 +73,13 @@ pub(super) fn normalize_antigravity_model(raw: &str) -> Option<String> {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
-    if let Some(model) = gemini_flash_effort_variant(&lower) {
+    let effort_variant = match lower.as_str() {
+        "gemini 4 hydrogen (high)" => Some("gemini-4-hydrogen-high".to_string()),
+        "gemini 4 hydrogen (medium)" => Some("gemini-4-hydrogen-medium".to_string()),
+        "gemini 4 neon (high)" => Some("gemini-4-neon-high".to_string()),
+        _ => gemini_flash_effort_variant(&lower),
+    };
+    if let Some(model) = effort_variant {
         return Some(model);
     }
     let base = lower
@@ -104,6 +110,9 @@ pub(super) fn normalize_antigravity_model(raw: &str) -> Option<String> {
         "model_placeholder_m417" | "model_placeholder_m418" | "model_placeholder_m419" => {
             "gemini-4-argon"
         }
+        "model_placeholder_m525" => "gemini-4-hydrogen-high",
+        "model_placeholder_m526" => "gemini-4-hydrogen-medium",
+        "model_placeholder_m532" => "gemini-4-neon-high",
         "model_placeholder_m402" => "claude-opus-5-5",
         "model_placeholder_m50" => "gemini-3.1-flash-lite",
         "model_placeholder_m26" => "claude-opus-4-6",

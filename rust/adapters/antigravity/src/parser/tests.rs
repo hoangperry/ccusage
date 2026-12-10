@@ -320,6 +320,24 @@ fn normalizes_newer_gemini_model_placeholders_and_ids() {
             "gemini-4-argon",
         ),
         (
+            1525,
+            "MODEL_PLACEHOLDER_M525",
+            "Gemini 4 Hydrogen (High)",
+            "gemini-4-hydrogen-high",
+        ),
+        (
+            1526,
+            "MODEL_PLACEHOLDER_M526",
+            "Gemini 4 Hydrogen (Medium)",
+            "gemini-4-hydrogen-medium",
+        ),
+        (
+            1532,
+            "MODEL_PLACEHOLDER_M532",
+            "Gemini 4 Neon (High)",
+            "gemini-4-neon-high",
+        ),
+        (
             1050,
             "model_placeholder_m50",
             "Gemini 3.1 Flash Lite",
@@ -338,6 +356,14 @@ fn normalizes_newer_gemini_model_placeholders_and_ids() {
             Some(expected)
         );
     }
+    assert_eq!(
+        model_from_id(1529).as_deref(),
+        Some("model_placeholder_m529")
+    );
+    assert_eq!(
+        normalize_antigravity_model("MODEL_PLACEHOLDER_M529").as_deref(),
+        Some("MODEL_PLACEHOLDER_M529")
+    );
     assert_eq!(
         normalize_antigravity_model("Gemini 3.8 Flash").as_deref(),
         Some("gemini-3.8-flash")

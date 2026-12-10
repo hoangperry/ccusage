@@ -1,9 +1,9 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use ccusage_test_support::{Instant, instant, set_modified};
+use ccusage_test_support::{Fixture, Instant, instant, set_modified};
 
-use crate::golden::Case;
+use crate::golden::{Case, run_case};
 
 const API_PROVIDER_GOOGLE_GEMINI: u64 = 24;
 
@@ -49,6 +49,76 @@ pub(crate) fn extra_cases(_root: &Path) -> Vec<Case> {
         )
         .env("LOG_LEVEL", "3"),
     ]
+}
+
+#[test]
+fn reports_gemini_names_without_changing_tokens_or_stored_cost() {
+    let fixture = Fixture::new();
+    let data = fixture.create_dir_all("antigravity");
+    let models = [
+        (1532, "MODEL_PLACEHOLDER_M532", "gemini-4-neon-high"),
+        (1525, "MODEL_PLACEHOLDER_M525", "gemini-4-hydrogen-high"),
+        (1526, "MODEL_PLACEHOLDER_M526", "gemini-4-hydrogen-medium"),
+        (1318, "MODEL_PLACEHOLDER_M318", "gemini-3.8-flash-high"),
+        (1319, "MODEL_PLACEHOLDER_M319", "gemini-3.8-flash-medium"),
+        (1320, "MODEL_PLACEHOLDER_M320", "gemini-3.8-flash-low"),
+        (1529, "model_placeholder_m529", "model_placeholder_m529"),
+    ];
+    let at = instant("2026-01-01T12:00:00Z");
+    let generations: Vec<_> = models
+        .iter()
+        .flat_map(|&(id, placeholder, _)| [(Some(id), None), (None, Some(placeholder))])
+        .map(|(model_id, model)| Generation {
+            model,
+            timestamp: Some((at.secs(), 0)),
+            usage: Some(Usage {
+                model_id,
+                input: 11,
+                total_output: 7,
+                visible_output: 4,
+                reasoning: 3,
+                cache_creation: 3,
+                cache_read: 5,
+                ..Usage::default()
+            }),
+            ..Generation::default()
+        })
+        .collect();
+    create_database(
+        &data.join("session-models.db"),
+        at,
+        &generation_rows(&generations),
+        None,
+        None,
+    );
+    let seeded = [("ANTIGRAVITY_DATA_DIR", vec![data.into_os_string()])];
+    for (key, command) in [
+        ("sessions", &["antigravity", "session"][..]),
+        ("session", &["session"][..]),
+    ] {
+        let args = [command, &["--offline", "--json", "--mode", "display"]].concat();
+        let output = run_case(fixture.root(), &seeded, &Case::new("session", "", &args));
+        assert_eq!(output.exit, "0", "{}", output.stderr);
+        let report: serde_json::Value = serde_json::from_str(&output.stdout).unwrap();
+        let rows = report[key].as_array().unwrap();
+        assert_eq!(rows.len(), 1, "{key}: {report}");
+        let row = &rows[0];
+        assert_eq!(row["totalTokens"], 364, "{key}: {row}");
+        assert_eq!(row["totalCost"], 0.0, "{key}: {row}");
+        let breakdowns = row["modelBreakdowns"].as_array().unwrap();
+        assert_eq!(breakdowns.len(), models.len(), "{key}: {row}");
+        for (_, _, name) in models {
+            let model = breakdowns
+                .iter()
+                .find(|model| model["modelName"] == name)
+                .unwrap_or_else(|| panic!("{key}: missing {name}: {row}"));
+            assert_eq!(model["inputTokens"], 22, "{key}: {name}");
+            assert_eq!(model["outputTokens"], 8, "{key}: {name}");
+            assert_eq!(model["cacheCreationTokens"], 6, "{key}: {name}");
+            assert_eq!(model["cacheReadTokens"], 10, "{key}: {name}");
+            assert_eq!(model["cost"], 0.0, "{key}: {name}");
+        }
+    }
 }
 
 fn seed_beta(path: &Path) {
